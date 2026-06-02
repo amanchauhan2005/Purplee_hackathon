@@ -1,0 +1,12 @@
+# Pinned to the versions verified working in development.
+# NOTE: torch / torchvision are installed separately in the Dockerfile from
+# the CPU wheel index to avoid pulling the multi-GB CUDA build. ultralytics
+# depends on torch; in the image it is already satisfied by that CPU install.
+fastapi==0.136.3
+uvicorn[standard]==0.48.0
+pydantic==2.13.4
+ultralytics==8.4.57
+opencv-python==4.13.0.92
+numpy==2.4.6
+requests==2.34.2
+psutil==6.1.1            # process/host resource metrics for /system observability

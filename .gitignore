@@ -1,0 +1,24 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Logs
+*.log
+
+# Tooling / IDE
+.qodo/
+.vscode/
+.idea/
+
+# Runtime-mounted full CCTV footage — never committed (use ./data/videos locally)
+data/videos/
+
+# Dev-only render artifacts
+*_zones.jpg
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>RetailIQ — Store Intelligence</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{background:#0a0e1a;color:#e0e6f0;font-family:'Segoe UI',sans-serif;min-height:100vh}
+
+    /* NAV */
+    .navbar{background:#0d1321;border-bottom:1px solid #1e2d45;padding:14px 30px;
+            display:flex;align-items:center;justify-content:space-between}
+    .logo{font-size:1.3rem;font-weight:700;color:#4fc3f7;letter-spacing:1px}
+    .logo span{color:#fff}
+    .nav-right{display:flex;align-items:center;gap:20px}
+    .status-dot{display:flex;align-items:center;gap:8px;font-size:0.85rem;color:#8899aa}
+    .dot{width:10px;height:10px;border-radius:50%;background:#ef5350;animation:pulse 1.5s infinite}
+    .dot.live{background:#66bb6a}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+    /* ALERT */
+    .alert-banner{display:none;background:linear-gradient(90deg,#b71c1c,#e53935);
+                  color:#fff;text-align:center;padding:12px;font-weight:700;font-size:1rem;
+                  animation:flash .8s infinite}
+    .alert-banner.show{display:block}
+    @keyframes flash{0%,100%{opacity:1}50%{opacity:.6}}
+
+    .main{padding:24px 30px}
+
+    /* TOP STAT CARDS — 6 cards now */
+    .cards{display:grid;grid-template-columns:repeat(7,1fr);gap:14px;margin-bottom:22px}
+    .card{background:#0d1321;border:1px solid #1e2d45;border-radius:12px;padding:18px 16px;
+          position:relative;overflow:hidden;transition:transform .2s}
+    .card:hover{transform:translateY(-3px)}
+    .card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+    .card.blue::before{background:#4fc3f7}
+    .card.green::before{background:#66bb6a}
+    .card.orange::before{background:#ffa726}
+    .card.red::before{background:#ef5350}
+    .card.purple::before{background:#ab47bc}
+    .card.teal::before{background:#26c6da}
+    .card-label{font-size:0.7rem;color:#8899aa;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+    .card-value{font-size:2rem;font-weight:700;line-height:1;margin-bottom:4px}
+    .card.blue   .card-value{color:#4fc3f7}
+    .card.green  .card-value{color:#66bb6a}
+    .card.orange .card-value{color:#ffa726}
+    .card.red    .card-value{color:#ef5350}
+    .card.purple .card-value{color:#ab47bc}
+    .card.teal   .card-value{color:#26c6da}
+    .card-sub{font-size:0.72rem;color:#556677}
+
+    /* BOTTOM GRID */
+    .bottom-row{display:grid;grid-template-columns:1.2fr 1fr;gap:18px}
+
+    .panel{background:#0d1321;border:1px solid #1e2d45;border-radius:12px;padding:20px}
+    .panel-title{font-size:0.75rem;text-transform:uppercase;letter-spacing:1px;color:#8899aa;
+                 margin-bottom:14px;border-bottom:1px solid #1e2d45;padding-bottom:10px;
+                 display:flex;justify-content:space-between;align-items:center}
+    .panel-badge{background:#1e2d45;padding:2px 8px;border-radius:20px;font-size:0.65rem;color:#4fc3f7}
+
+    /* ZONE HEATMAP — dynamic grid */
+    #zoneGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;min-height:160px}
+    .zone-box{background:#0d1321;border:1px solid #1e2d45;border-radius:8px;padding:10px 8px;
+              display:flex;flex-direction:column;align-items:center;justify-content:center;
+              transition:background .5s,border-color .4s;cursor:default}
+    .zone-box:hover{border-color:#4fc3f7}
+    .zone-box.zone-alert{animation:flash .9s infinite}
+    .zone-name{font-size:0.62rem;color:#8899aa;text-align:center;margin-bottom:4px;
+               text-transform:uppercase;letter-spacing:.5px}
+    .zone-count{font-size:1.6rem;font-weight:700;color:#e0e6f0}
+    .zone-dwell{font-size:0.6rem;color:#556677;margin-top:2px}
+
+    /* FUNNEL */
+    .funnel{display:flex;flex-direction:column;gap:10px}
+    .funnel-row{display:flex;align-items:center;gap:10px}
+    .funnel-label{font-size:0.75rem;color:#8899aa;width:140px;flex-shrink:0}
+    .funnel-bar-wrap{flex:1;background:#0a0e1a;border-radius:4px;height:22px;overflow:hidden}
+    .funnel-bar{height:100%;border-radius:4px;transition:width .6s ease;display:flex;
+                align-items:center;padding-left:8px;font-size:0.7rem;font-weight:600;
+                white-space:nowrap;min-width:30px}
+    .funnel-val{font-size:0.78rem;color:#e0e6f0;font-weight:700;width:44px;text-align:right;flex-shrink:0}
+
+    /* CAMERA STATS */
+    .cam-grid{display:flex;flex-direction:column;gap:6px}
+    .cam-row{display:flex;justify-content:space-between;align-items:center;
+             background:#111827;border-radius:6px;padding:7px 12px;font-size:0.75rem}
+    .cam-id{color:#4fc3f7;font-weight:600;width:60px}
+    .cam-stat{color:#8899aa}
+    .cam-stat b{color:#e0e6f0}
+
+    /* EVENT FEED */
+    .event-feed{height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+    .event-feed::-webkit-scrollbar{width:4px}
+    .event-feed::-webkit-scrollbar-thumb{background:#1e2d45;border-radius:4px}
+    .event-item{background:#111827;border-left:3px solid #4fc3f7;border-radius:6px;
+                padding:7px 10px;font-size:0.75rem;display:flex;align-items:center;gap:8px;
+                animation:slideIn .25s ease}
+    .event-item.ENTRY{border-color:#66bb6a}
+    .event-item.DWELL{border-color:#ffa726}
+    .event-item.EXIT{border-color:#ab47bc}
+    .event-item.ALERT{border-color:#ef5350;background:#1a0a0a}
+    .event-item.RE_ENTRY{border-color:#26c6da}
+    @keyframes slideIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+    .badge{font-size:0.6rem;font-weight:700;padding:2px 6px;border-radius:20px;flex-shrink:0}
+    .badge-ENTRY{background:#1b5e20;color:#66bb6a}
+    .badge-DWELL{background:#e65100;color:#ffa726}
+    .badge-EXIT{background:#4a148c;color:#ce93d8}
+    .badge-ALERT{background:#b71c1c;color:#ef5350}
+    .badge-RE_ENTRY{background:#006064;color:#80deea}
+    .evt-text{flex:1;color:#bbc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .evt-cam{font-size:0.6rem;color:#4fc3f7;flex-shrink:0}
+    .evt-time{font-size:0.6rem;color:#445;flex-shrink:0}
+    .no-events{color:#334;text-align:center;margin-top:50px;font-size:0.82rem}
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="logo">Retail<span>IQ</span> &nbsp;|&nbsp; Brigade Road — Store Intelligence</div>
+  <div class="nav-right">
+    <div style="font-size:0.75rem;color:#556677" id="camCount">0 cameras active</div>
+    <div class="status-dot">
+      <div class="dot" id="statusDot"></div>
+      <span id="statusText">Connecting...</span>
+    </div>
+  </div>
+</nav>
+
+<div class="alert-banner" id="alertBanner">
+  ⚠ CROWDING ALERT — 3+ people in: <span id="alertZones">—</span>
+</div>
+
+<div class="main">
+
+  <!-- 6 STAT CARDS -->
+  <div class="cards">
+    <div class="card blue">
+      <div class="card-label">Total Staff Members</div>
+      <div class="card-value" id="totalStaff">0</div>
+      <div class="card-sub">Present &ge;90s &nbsp;·&nbsp; Peak <span id="peakOccupancy">0</span></div>
+    </div>
+    <div class="card green">
+      <div class="card-label">In Store Now</div>
+      <div class="card-value" id="peopleInStore">0</div>
+      <div class="card-sub">Active right now</div>
+    </div>
+    <div class="card orange">
+      <div class="card-label">Avg Dwell Time</div>
+      <div class="card-value" id="avgDwell">0s</div>
+      <div class="card-sub">Per zone average</div>
+    </div>
+    <div class="card purple">
+      <div class="card-label">Engagement Rate</div>
+      <div class="card-value" id="engagementRate">0%</div>
+      <div class="card-sub">Browsed products &gt;5s</div>
+    </div>
+    <div class="card teal">
+      <div class="card-label">Conversion Rate</div>
+      <div class="card-value" id="conversionRate">0%</div>
+      <div class="card-sub">Reached billing counter</div>
+    </div>
+    <div class="card red">
+      <div class="card-label">Billing Queue</div>
+      <div class="card-value" id="queueDepth">0</div>
+      <div class="card-sub">People at counter</div>
+    </div>
+    <div class="card" style="border-top:3px solid #ff7043">
+      <div class="card-label">Occlusion Rate</div>
+      <div class="card-value" id="occlusionRate" style="color:#ff7043">0%</div>
+      <div class="card-sub">Bounding box overlap</div>
+    </div>
+  </div>
+
+  <!-- BOTTOM ROW -->
+  <div class="bottom-row">
+
+    <!-- LEFT: zones + funnel + cameras -->
+    <div style="display:flex;flex-direction:column;gap:18px">
+
+      <!-- ZONE HEATMAP (dynamic) -->
+      <div class="panel">
+        <div class="panel-title">
+          Zone Occupancy — Live Heatmap
+          <span class="panel-badge" id="zoneCount">0 zones</span>
+        </div>
+        <div id="zoneGrid">
+          <div class="no-events" style="grid-column:1/-1">Waiting for zone data...</div>
+        </div>
+      </div>
+
+      <!-- CONVERSION FUNNEL -->
+      <div class="panel">
+        <div class="panel-title">Customer Journey Funnel</div>
+        <div class="funnel">
+          <div class="funnel-row">
+            <div class="funnel-label">Entered Store</div>
+            <div class="funnel-bar-wrap">
+              <div class="funnel-bar" id="bar-entered" style="width:100%;background:#4fc3f7">100%</div>
+            </div>
+            <div class="funnel-val" id="val-entered">0</div>
+          </div>
+          <div class="funnel-row">
+            <div class="funnel-label">Browsed Products</div>
+            <div class="funnel-bar-wrap">
+              <div class="funnel-bar" id="bar-browsed" style="width:0%;background:#ffa726">0%</div>
+            </div>
+            <div class="funnel-val" id="val-browsed">0%</div>
+          </div>
+          <div class="funnel-row">
+            <div class="funnel-label">Reached Billing</div>
+            <div class="funnel-bar-wrap">
+              <div class="funnel-bar" id="bar-billing" style="width:0%;background:#66bb6a">0%</div>
+            </div>
+            <div class="funnel-val" id="val-billing">0%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PER-CAMERA STATS -->
+      <div class="panel">
+        <div class="panel-title">Per-Camera Breakdown</div>
+        <div class="cam-grid" id="camGrid">
+          <div class="no-events">No cameras connected yet...</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT: event feed -->
+    <div class="panel">
+      <div class="panel-title">
+        Live Event Feed
+        <span class="panel-badge" id="eventCount">0 events</span>
+      </div>
+      <div class="event-feed" id="eventFeed">
+        <div class="no-events">Waiting for events...</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const WS_URL    = "ws://127.0.0.1:8000/ws";
+const STATE_URL = "http://127.0.0.1:8000/state";
+let socket, reconnectTimer, eventTotal = 0;
+
+// ── WebSocket ─────────────────────────────────────────────
+function connect() {
+  socket = new WebSocket(WS_URL);
+  socket.onopen = () => {
+    document.getElementById("statusDot").classList.add("live");
+    document.getElementById("statusText").textContent = "Live";
+    clearTimeout(reconnectTimer);
+  };
+  socket.onmessage = (msg) => {
+    const data = JSON.parse(msg.data);
+    if (data.type === "STATE_UPDATE") {
+      updateDashboard(data.store, data.latest_event, data.zone_dwell_avg);
+    } else if (data.type === "ZONE_UPDATE") {
+      // All zone-derived metrics update every frame from here
+      updateZoneHeatmap(data.zone_counts, {});
+      if (data.queue_depth     !== undefined)
+        document.getElementById("queueDepth").textContent    = data.queue_depth;
+      if (data.people_in_store !== undefined)
+        document.getElementById("peopleInStore").textContent = data.people_in_store;
+      if (data.conversion_rate !== undefined)
+        document.getElementById("conversionRate").textContent = (data.conversion_rate||0) + "%";
+      // Crowding alerts — banner + feed entries the moment a zone crosses 3
+      renderAlerts(data.alert_zones);
+      (data.new_alerts || []).forEach(addEventToFeed);
+    }
+  };
+  socket.onclose = () => {
+    document.getElementById("statusDot").classList.remove("live");
+    document.getElementById("statusText").textContent = "Reconnecting...";
+    reconnectTimer = setTimeout(connect, 2000);
+  };
+  socket.onerror = () => socket.close();
+}
+
+// ── Main update ───────────────────────────────────────────
+function updateDashboard(store, latestEvent, zoneDwellAvg) {
+  // Stat cards
+  document.getElementById("totalStaff").textContent      = store.total_staff || 0;
+  if (store.peak_people_in_store !== undefined)
+    document.getElementById("peakOccupancy").textContent  = store.peak_people_in_store;
+  if (store.occlusion_rate !== undefined)
+    document.getElementById("occlusionRate").textContent  = (store.occlusion_rate || 0) + "%";
+  document.getElementById("peopleInStore").textContent  = store.people_in_store || 0;
+  document.getElementById("avgDwell").textContent       = (store.avg_dwell_sec  || 0) + "s";
+  document.getElementById("engagementRate").textContent = (store.engagement_rate|| 0) + "%";
+  document.getElementById("conversionRate").textContent = (store.conversion_rate|| 0) + "%";
+  document.getElementById("queueDepth").textContent     = store.queue_depth     || 0;
+
+  // Alert banner — any zone with 3+ people
+  renderAlerts(store.alert_zones);
+
+  // ── ZONE HEATMAP (fully dynamic) ─────────────────────
+  updateZoneHeatmap(store.zone_counts || {}, zoneDwellAvg || {});
+
+  // ── FUNNEL ───────────────────────────────────────────
+  const visitors = store.unique_visitors || store.total_entries || 0;
+  const total    = Math.max(visitors, 1);
+  const engaged  = Math.round((store.engagement_rate / 100) * total) || 0;
+  const billing  = Math.round((store.conversion_rate / 100) * total) || 0;
+  const engPct   = store.engagement_rate || 0;
+  const convPct  = store.conversion_rate || 0;
+
+  document.getElementById("val-entered").textContent  = visitors;
+  document.getElementById("val-browsed").textContent  = engPct + "%";
+  document.getElementById("val-billing").textContent  = convPct + "%";
+  document.getElementById("bar-browsed").style.width  = engPct  + "%";
+  document.getElementById("bar-browsed").textContent  = engPct  + "%";
+  document.getElementById("bar-billing").style.width  = convPct + "%";
+  document.getElementById("bar-billing").textContent  = convPct + "%";
+
+  // ── PER-CAMERA STATS ─────────────────────────────────
+  const camStats = store.camera_stats || {};
+  const camGrid  = document.getElementById("camGrid");
+  const cams     = Object.keys(camStats);
+  if (cams.length > 0) {
+    camGrid.innerHTML = "";
+    document.getElementById("camCount").textContent = cams.length + " cameras active";
+    cams.forEach(cam => {
+      const s   = camStats[cam];
+      const row = document.createElement("div");
+      row.className = "cam-row";
+      row.innerHTML = `
+        <span class="cam-id">${cam}</span>
+        <span class="cam-stat">In: <b>${s.entries||0}</b></span>
+        <span class="cam-stat">Out: <b>${s.exits||0}</b></span>
+        <span class="cam-stat">Alerts: <b>${s.alerts||0}</b></span>`;
+      camGrid.appendChild(row);
+    });
+  }
+
+  // ── EVENT FEED ───────────────────────────────────────
+  if (latestEvent && latestEvent.event) addEventToFeed(latestEvent);
+  else if (!latestEvent && (store.recent_events||[]).length > 0) {
+    document.getElementById("eventFeed").innerHTML = "";
+    store.recent_events.forEach(addEventToFeed);
+  }
+}
+
+function renderAlerts(alertZones) {
+  const banner = document.getElementById("alertBanner");
+  const zones  = Object.keys(alertZones || {});
+  if (zones.length > 0) {
+    document.getElementById("alertZones").textContent =
+      zones.map(z => `${z.replace(/_/g," ")} (${alertZones[z]})`).join(",  ");
+    banner.classList.add("show");
+  } else {
+    banner.classList.remove("show");
+  }
+}
+
+function updateZoneHeatmap(zoneCounts, zoneDwellAvg) {
+  const zoneNames = Object.keys(zoneCounts);
+  if (zoneNames.length === 0) return;
+  const grid = document.getElementById("zoneGrid");
+  const existing = [...grid.querySelectorAll(".zone-box")].map(b => b.dataset.zone);
+  if (JSON.stringify(existing.sort()) !== JSON.stringify([...zoneNames].sort())) {
+    grid.innerHTML = "";
+    grid.style.gridTemplateColumns = `repeat(${Math.min(3, zoneNames.length)}, 1fr)`;
+    zoneNames.forEach(z => {
+      const box = document.createElement("div");
+      box.className = "zone-box"; box.dataset.zone = z;
+      box.innerHTML = `
+        <div class="zone-name">${z.replace(/_/g," ")}</div>
+        <div class="zone-count" id="zc-${z}">0</div>
+        <div class="zone-dwell" id="zd-${z}"></div>`;
+      grid.appendChild(box);
+    });
+    document.getElementById("zoneCount").textContent = zoneNames.length + " zones";
+  }
+  zoneNames.forEach(z => {
+    const cnt = zoneCounts[z] || 0;
+    const el  = document.getElementById("zc-"+z);
+    const dEl = document.getElementById("zd-"+z);
+    const box = grid.querySelector(`[data-zone="${z}"]`);
+    if (el) el.textContent = cnt;
+    if (dEl && zoneDwellAvg[z]) dEl.textContent = "avg "+zoneDwellAvg[z]+"s";
+    if (box) {
+      const alert = cnt >= 3;   // crowding threshold
+      box.style.background  = cnt === 0 ? "#0d1321" : alert ? "#2e0a0a" : "#0d2a1a";
+      box.style.borderColor = alert ? "#ef5350" : "#1e2d45";
+      box.classList.toggle("zone-alert", alert);
+    }
+  });
+}
+
+function addEventToFeed(evt) {
+  const feed = document.getElementById("eventFeed");
+  feed.querySelector(".no-events")?.remove();
+
+  eventTotal++;
+  document.getElementById("eventCount").textContent = eventTotal + " events";
+
+  const item = document.createElement("div");
+  item.className = `event-item ${evt.event}`;
+
+  const t    = new Date((evt.timestamp||Date.now()/1000)*1000).toLocaleTimeString();
+  const zone = evt.zone ? evt.zone.replace(/_/g," ") : "—";
+  const cam  = evt.camera_id || "";
+
+  let text = "";
+  if      (evt.event === "ENTRY")    text = `Person #${evt.id} entered <b>${zone}</b>`;
+  else if (evt.event === "EXIT")     text = `Person #${evt.id} exited from <b>${zone}</b>`;
+  else if (evt.event === "DWELL")    text = `#${evt.id} spent <b>${evt.duration_sec}s</b> in ${zone}`;
+  else if (evt.event === "ALERT")    text = `<b>${evt.queue_depth}</b> people in ${zone} — crowding!`;
+  else if (evt.event === "RE_ENTRY") text = `Person #${evt.id} re-entered <b>${zone}</b>`;
+  else text = evt.event;
+
+  item.innerHTML = `
+    <span class="badge badge-${evt.event}">${evt.event}</span>
+    <span class="evt-text">${text}</span>
+    <span class="evt-cam">${cam}</span>
+    <span class="evt-time">${t}</span>`;
+
+  feed.insertBefore(item, feed.firstChild);
+  while (feed.children.length > 25) feed.removeChild(feed.lastChild);
+}
+
+// ── Start ─────────────────────────────────────────────────
+connect();
+fetch(STATE_URL)
+  .then(r => r.json())
+  .then(s => updateDashboard(s, null, {}))
+  .catch(()=>{});
+</script>
+</body>
+</html>

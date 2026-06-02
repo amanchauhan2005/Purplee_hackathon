@@ -1,0 +1,34 @@
+{
+  "_comment": "Back wall engagement camera. Back-wall shelves on top, browsing aisle below, round fragrance/nail display table center-bottom, walkway at the very bottom.",
+  "_camera": "CAM_1",
+  "entry_direction": "none",
+  "entry_line_x": 0,
+  "entry_line_y": 0,
+  "bottleneck_limit": 3,
+  "zones": {
+    "Nail_Counter": [
+      [190, 350],
+      [410, 350],
+      [450, 478],
+      [150, 478]
+    ],
+    "Back_Wall_Shelves": [
+      [0, 0],
+      [640, 0],
+      [640, 270],
+      [0, 270]
+    ],
+    "Back_Wall_Aisle": [
+      [0, 260],
+      [640, 260],
+      [640, 400],
+      [0, 400]
+    ],
+    "FOH_Passage": [
+      [0, 400],
+      [640, 400],
+      [640, 480],
+      [0, 480]
+    ]
+  }
+}

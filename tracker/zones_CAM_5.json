@@ -1,0 +1,82 @@
+{
+  "_comment": "Cash counter. Queue alerts fire when 3+ people at counter.",
+  "_camera": "CAM_5",
+  "entry_direction": "none",
+  "entry_line_x": 0,
+  "entry_line_y": 0,
+  "bottleneck_limit": 3,
+  "zones": {
+    "Cash_Counter_Desk": [
+      [
+        0,
+        100
+      ],
+      [
+        370,
+        100
+      ],
+      [
+        370,
+        400
+      ],
+      [
+        0,
+        400
+      ]
+    ],
+    "Counter_Queue": [
+      [
+        0,
+        380
+      ],
+      [
+        520,
+        380
+      ],
+      [
+        520,
+        480
+      ],
+      [
+        0,
+        480
+      ]
+    ],
+    "Accessories_Display": [
+      [
+        360,
+        0
+      ],
+      [
+        640,
+        0
+      ],
+      [
+        640,
+        480
+      ],
+      [
+        360,
+        480
+      ]
+    ],
+    "Counter_Aisle": [
+      [
+        0,
+        0
+      ],
+      [
+        370,
+        0
+      ],
+      [
+        370,
+        110
+      ],
+      [
+        0,
+        110
+      ]
+    ]
+  }
+}

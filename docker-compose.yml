@@ -1,0 +1,42 @@
+# RetailIQ — full system. `docker compose up` starts the API and the detector.
+# The detector waits until the API is healthy, then streams events to it.
+#
+# Footage:
+#   - Out of the box it runs on the bundled sample clips in data/sample/
+#     (so this always produces events with zero setup → acceptance gate).
+#   - To run on the full CCTV footage, drop CAM_1.mp4 .. CAM_5.mp4 into
+#     ./data/videos/ before `docker compose up` — they are picked up
+#     automatically via the mounted volume.
+
+services:
+  api:
+    build: .
+    image: retailiq:latest
+    container_name: retailiq-api
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+
+  detector:
+    # No `build:` here on purpose — it reuses the image built by the `api`
+    # service (retailiq:latest). Building the same image twice in parallel
+    # doubles memory/CPU load and can crash the build engine.
+    image: retailiq:latest
+    container_name: retailiq-detector
+    depends_on:
+      api:
+        condition: service_healthy
+    working_dir: /app
+    command: ["python", "run_all.py", "--no-show"]
+    environment:
+      API_URL: "http://api:8000"
+      VIDEO_DIR: "/app/data/videos"
+    volumes:
+      - ./data/videos:/app/data/videos:ro

@@ -1,0 +1,15 @@
+# Keep the build context (and image) small.
+venv/
+**/__pycache__/
+*.pyc
+.git/
+.gitignore
+.qodo/
+
+# Full CCTV footage is mounted at runtime, never baked into the image.
+data/videos/
+
+# Dev-only artifacts
+tracker/_make_samples.py
+tracker/render_zones.py
+*_zones.jpg

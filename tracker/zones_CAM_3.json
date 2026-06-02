@@ -1,0 +1,64 @@
+{
+  "_comment": "Entry/Exit gate. Wooden floor=inside(LEFT). Dark floor=outside(RIGHT). Right->Left = ENTRY.",
+  "_camera": "CAM_3",
+  "entry_direction": "right_to_left",
+  "entry_line_x": 390,
+  "entry_line_y": 0,
+  "bottleneck_limit": 99,
+  "zones": {
+    "Inside_Store": [
+      [
+        0,
+        0
+      ],
+      [
+        390,
+        0
+      ],
+      [
+        390,
+        480
+      ],
+      [
+        0,
+        480
+      ]
+    ],
+    "Entrance_Threshold": [
+      [
+        370,
+        0
+      ],
+      [
+        480,
+        0
+      ],
+      [
+        480,
+        480
+      ],
+      [
+        370,
+        480
+      ]
+    ],
+    "Outside": [
+      [
+        460,
+        0
+      ],
+      [
+        640,
+        0
+      ],
+      [
+        640,
+        480
+      ],
+      [
+        460,
+        480
+      ]
+    ]
+  }
+}

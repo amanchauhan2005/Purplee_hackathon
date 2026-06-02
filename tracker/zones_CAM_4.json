@@ -1,0 +1,28 @@
+{
+  "_comment": "Back room: storage racks/boxes on the LEFT, PMU treatment + doorway to shop on the RIGHT, floor/doorway strip at the bottom. Back-of-house — not a customer shopping area.",
+  "_camera": "CAM_4",
+  "entry_direction": "none",
+  "entry_line_x": 0,
+  "entry_line_y": 0,
+  "bottleneck_limit": 2,
+  "zones": {
+    "Storage_Area": [
+      [0, 0],
+      [400, 0],
+      [400, 330],
+      [0, 330]
+    ],
+    "PMU_Treatment_Area": [
+      [390, 0],
+      [640, 0],
+      [640, 480],
+      [390, 480]
+    ],
+    "PMU_Doorway": [
+      [0, 320],
+      [400, 320],
+      [400, 480],
+      [0, 480]
+    ]
+  }
+}

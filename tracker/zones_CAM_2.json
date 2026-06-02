@@ -1,0 +1,82 @@
+{
+  "_comment": "Front wall engagement camera. Lakme, Faces, Maybelline brands.",
+  "_camera": "CAM_2",
+  "entry_direction": "none",
+  "entry_line_x": 0,
+  "entry_line_y": 0,
+  "bottleneck_limit": 3,
+  "zones": {
+    "Front_Wall_Shelves": [
+      [
+        140,
+        0
+      ],
+      [
+        640,
+        0
+      ],
+      [
+        640,
+        300
+      ],
+      [
+        140,
+        300
+      ]
+    ],
+    "FOH_Center": [
+      [
+        0,
+        150
+      ],
+      [
+        640,
+        150
+      ],
+      [
+        640,
+        420
+      ],
+      [
+        0,
+        420
+      ]
+    ],
+    "Makeup_Island": [
+      [
+        0,
+        0
+      ],
+      [
+        160,
+        0
+      ],
+      [
+        160,
+        380
+      ],
+      [
+        0,
+        380
+      ]
+    ],
+    "FOH_Exit_Path": [
+      [
+        0,
+        390
+      ],
+      [
+        640,
+        390
+      ],
+      [
+        640,
+        480
+      ],
+      [
+        0,
+        480
+      ]
+    ]
+  }
+}
