@@ -2,7 +2,7 @@ import json, time, os, logging
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel
 from typing import Optional
 
@@ -24,6 +24,35 @@ try:
 except Exception:                  # psutil missing → degrade gracefully
     psutil = None
     _PROC = None
+
+# Prometheus metrics — scraped at /prometheus by the Prometheus server.
+try:
+    from prometheus_client import (
+        Counter, Histogram, Gauge, generate_latest, CONTENT_TYPE_LATEST,
+    )
+    PROM = True
+    M_REQUESTS = Counter(
+        "retailiq_http_requests_total", "Total HTTP requests",
+        ["method", "path", "status"])
+    M_LATENCY = Histogram(
+        "retailiq_http_request_duration_seconds", "HTTP request latency (s)",
+        ["method", "path"])
+    M_ERRORS = Counter(
+        "retailiq_http_errors_total", "HTTP 5xx / unhandled exceptions",
+        ["method", "path"])
+    M_EVENTS = Counter(
+        "retailiq_events_ingested_total", "CV events ingested", ["event_type"])
+    # Gauges refreshed at scrape time (saturation + freshness + a couple SLIs).
+    G_WS          = Gauge("retailiq_ws_connections", "Active dashboard websockets")
+    G_CPU         = Gauge("retailiq_process_cpu_percent", "Process CPU percent")
+    G_MEM         = Gauge("retailiq_process_memory_bytes", "Process RSS memory (bytes)")
+    G_THREADS     = Gauge("retailiq_process_threads", "Process thread count")
+    G_EVENT_AGE   = Gauge("retailiq_last_event_age_seconds",
+                          "Seconds since the last ingested event (pipeline freshness)")
+    G_PEOPLE      = Gauge("retailiq_people_in_store", "Live people-in-store (business SLI)")
+    G_QUEUE       = Gauge("retailiq_queue_depth", "Live billing queue depth (business SLI)")
+except Exception:                  # prometheus_client missing → degrade gracefully
+    PROM = False
 
 # Absolute path to the dashboard dir, resolved from THIS file's location, so
 # the server works no matter what the current working directory is (local,
@@ -49,20 +78,32 @@ OBS = {
 
 @app.middleware("http")
 async def access_log(request: Request, call_next):
-    """Log every HTTP request with status code and latency. The per-frame
-    /event firehose is logged at DEBUG to avoid flooding INFO."""
+    """Log + record Prometheus metrics for every HTTP request (latency,
+    traffic, errors — the golden signals). The per-frame /event firehose is
+    logged at DEBUG to avoid flooding INFO. The /prometheus scrape itself is
+    not measured."""
+    path = request.url.path
+    method = request.method
     start = time.perf_counter()
     try:
         response = await call_next(request)
     except Exception:
-        dur_ms = (time.perf_counter() - start) * 1000
-        log.exception("%s %s -> 500 (%.1f ms)",
-                      request.method, request.url.path, dur_ms)
+        dur = time.perf_counter() - start
+        log.exception("%s %s -> 500 (%.1f ms)", method, path, dur * 1000)
+        if PROM and path != "/prometheus":
+            M_ERRORS.labels(method, path).inc()
+            M_REQUESTS.labels(method, path, "500").inc()
+            M_LATENCY.labels(method, path).observe(dur)
         raise
-    dur_ms = (time.perf_counter() - start) * 1000
-    level = logging.DEBUG if request.url.path == "/event" else logging.INFO
+    dur = time.perf_counter() - start
+    level = logging.DEBUG if path == "/event" else logging.INFO
     log.log(level, "%s %s -> %d (%.1f ms)",
-            request.method, request.url.path, response.status_code, dur_ms)
+            method, path, response.status_code, dur * 1000)
+    if PROM and path != "/prometheus":
+        M_REQUESTS.labels(method, path, str(response.status_code)).inc()
+        M_LATENCY.labels(method, path).observe(dur)
+        if response.status_code >= 500:
+            M_ERRORS.labels(method, path).inc()
     return response
 
 
@@ -211,6 +252,8 @@ async def receive_event(event: Event):
     OBS["events_ingested"] += 1
     OBS["events_by_type"][event.event] = OBS["events_by_type"].get(event.event, 0) + 1
     OBS["last_event_ts"] = time.time()
+    if PROM:
+        M_EVENTS.labels(event.event).inc()
 
     if cam not in store["camera_stats"]:
         store["camera_stats"][cam] = {"entries":0,"exits":0,"alerts":0}
@@ -618,3 +661,23 @@ def system():
     else:
         info["note"] = "psutil not installed — resource metrics unavailable"
     return info
+
+
+@app.get("/prometheus")
+def prometheus_metrics():
+    """Prometheus exposition endpoint (scraped by the Prometheus server).
+    Kept separate from /metrics, which serves business KPIs as JSON."""
+    if not PROM:
+        return PlainTextResponse(
+            "prometheus_client not installed\n", status_code=501)
+    # Refresh gauges at scrape time.
+    G_WS.set(len(manager.conns))
+    G_EVENT_AGE.set(time.time() - OBS["last_event_ts"] if OBS["last_event_ts"] else -1)
+    G_PEOPLE.set(store.get("people_in_store", 0))
+    G_QUEUE.set(store.get("queue_depth", 0))
+    if _PROC is not None:
+        with _PROC.oneshot():
+            G_CPU.set(_PROC.cpu_percent(None))
+            G_MEM.set(_PROC.memory_info().rss)
+            G_THREADS.set(_PROC.num_threads())
+    return PlainTextResponse(generate_latest(), media_type=CONTENT_TYPE_LATEST)

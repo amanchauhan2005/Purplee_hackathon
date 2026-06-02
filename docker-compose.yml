@@ -40,3 +40,36 @@ services:
       VIDEO_DIR: "/app/data/videos"
     volumes:
       - ./data/videos:/app/data/videos:ro
+
+  # ── Observability stack ───────────────────────────────────────────────
+  # Prometheus scrapes the API's /prometheus endpoint and evaluates alert
+  # rules; Grafana auto-provisions a Prometheus datasource + the golden-signals
+  # dashboard. Open Grafana at http://localhost:3000 (anonymous viewer on).
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: retailiq-prometheus
+    depends_on:
+      - api
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: retailiq-grafana
+    depends_on:
+      - prometheus
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    restart: unless-stopped

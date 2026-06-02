@@ -1,0 +1,44 @@
+# RetailIQ alerting rules — proactive incident detection on the golden signals
+# plus pipeline freshness. These fire in Prometheus and surface in Grafana.
+groups:
+  - name: retailiq-slo
+    rules:
+      # ── Latency: p95 request latency too high ──
+      - alert: HighRequestLatencyP95
+        expr: histogram_quantile(0.95, sum(rate(retailiq_http_request_duration_seconds_bucket[1m])) by (le)) > 0.5
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p95 request latency > 500ms"
+          description: "95th-percentile API latency has exceeded 500ms for 1 minute."
+
+      # ── Errors: 5xx error rate elevated ──
+      - alert: HighErrorRate
+        expr: sum(rate(retailiq_http_errors_total[1m])) / clamp_min(sum(rate(retailiq_http_requests_total[1m])), 1) > 0.05
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Error rate > 5%"
+          description: "More than 5% of requests are returning 5xx errors."
+
+      # ── Saturation: process CPU saturated ──
+      - alert: HighCpuSaturation
+        expr: retailiq_process_cpu_percent > 90
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Process CPU > 90%"
+          description: "API process CPU has been above 90% for 2 minutes."
+
+      # ── Freshness: detector pipeline stalled (no events) ──
+      - alert: PipelineStale
+        expr: retailiq_last_event_age_seconds > 60
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Event pipeline stale"
+          description: "No CV events ingested for over 60s — the detector may have stalled."

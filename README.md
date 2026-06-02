@@ -68,13 +68,29 @@ store?"*, while the observability layer answers *"is the system healthy?"*.
 - **Health checks** — `/health` powers the Docker `healthcheck` and gates the
   detector's staggered start (`depends_on: service_healthy`).
 
+- **Prometheus metrics** — `/prometheus` exposes request-latency **histograms**,
+  error/request **counters**, and resource **gauges** (CPU, memory, threads,
+  WS connections, pipeline freshness). Scraped by a bundled **Prometheus**
+  server.
+- **Grafana dashboards + alerts** — a pre-provisioned **golden-signals
+  dashboard** and **alert rules** (p95 latency, error rate, CPU saturation,
+  pipeline staleness) for proactive incident detection.
+
 Try it:
 ```bash
 curl http://127.0.0.1:8000/health
 curl http://127.0.0.1:8000/system
+curl http://127.0.0.1:8000/prometheus     # Prometheus exposition format
 docker compose logs -f api        # structured request + WS logs
 docker compose logs -f detector   # per-camera CV pipeline logs
 ```
+
+### Monitoring UIs (after `docker compose up`)
+| URL | What |
+|---|---|
+| http://localhost:3000 | **Grafana** — "RetailIQ — Golden Signals & Observability" dashboard (anonymous viewer; admin/admin to edit) |
+| http://localhost:9090 | **Prometheus** — targets, metrics explorer, alert rules |
+| http://localhost:9090/alerts | Active alert rules (latency / errors / saturation / staleness) |
 
 ---
 

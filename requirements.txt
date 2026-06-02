@@ -10,3 +10,4 @@ opencv-python==4.13.0.92
 numpy==2.4.6
 requests==2.34.2
 psutil==6.1.1            # process/host resource metrics for /system observability
+prometheus-client==0.21.1  # Prometheus metrics exposition at /prometheus

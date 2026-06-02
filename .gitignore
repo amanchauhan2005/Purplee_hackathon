@@ -22,3 +22,7 @@ data/videos/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local scratch files (PDF text dumps, personal)
+_resume_text.txt
+_rubrik_resume*.txt

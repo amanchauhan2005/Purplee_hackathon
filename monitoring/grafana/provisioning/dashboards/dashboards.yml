@@ -1,0 +1,11 @@
+# Tell Grafana to load any dashboard JSON from /var/lib/grafana/dashboards.
+apiVersion: 1
+providers:
+  - name: RetailIQ
+    orgId: 1
+    folder: RetailIQ
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    options:
+      path: /var/lib/grafana/dashboards

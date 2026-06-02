@@ -1,0 +1,123 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "graphTooltip": 0,
+  "schemaVersion": 39,
+  "tags": ["retailiq", "sre", "golden-signals"],
+  "time": { "from": "now-15m", "to": "now" },
+  "refresh": "5s",
+  "title": "RetailIQ — Golden Signals & Observability",
+  "uid": "retailiq-golden",
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Traffic — request rate (req/s)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "targets": [
+        {
+          "expr": "sum(rate(retailiq_http_requests_total[1m]))",
+          "legendFormat": "requests/s",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Latency — p50 / p95 / p99 (s)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum(rate(retailiq_http_request_duration_seconds_bucket[1m])) by (le))",
+          "legendFormat": "p50", "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(retailiq_http_request_duration_seconds_bucket[1m])) by (le))",
+          "legendFormat": "p95", "refId": "B"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum(rate(retailiq_http_request_duration_seconds_bucket[1m])) by (le))",
+          "legendFormat": "p99", "refId": "C"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Errors — 5xx error rate (%)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "fieldConfig": { "defaults": { "unit": "percentunit" }, "overrides": [] },
+      "targets": [
+        {
+          "expr": "sum(rate(retailiq_http_errors_total[1m])) / clamp_min(sum(rate(retailiq_http_requests_total[1m])), 1)",
+          "legendFormat": "error ratio", "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Saturation — process CPU (%) & memory (MB)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        {
+          "expr": "retailiq_process_cpu_percent",
+          "legendFormat": "CPU %", "refId": "A"
+        },
+        {
+          "expr": "retailiq_process_memory_bytes / 1e6",
+          "legendFormat": "Memory MB", "refId": "B"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Pipeline freshness — last event age (s)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 16 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 60 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        { "expr": "retailiq_last_event_age_seconds", "refId": "A" }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Active dashboards (WS)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 16 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        { "expr": "retailiq_ws_connections", "refId": "A" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Event ingest rate by type (ev/s)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 16 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        {
+          "expr": "sum(rate(retailiq_events_ingested_total[1m])) by (event_type)",
+          "legendFormat": "{{event_type}}", "refId": "A"
+        }
+      ]
+    }
+  ]
+}
