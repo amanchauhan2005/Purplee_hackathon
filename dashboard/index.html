@@ -29,7 +29,7 @@
     .main{padding:24px 30px}
 
     /* TOP STAT CARDS — 6 cards now */
-    .cards{display:grid;grid-template-columns:repeat(7,1fr);gap:14px;margin-bottom:22px}
+    .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-bottom:22px}
     .card{background:#0d1321;border:1px solid #1e2d45;border-radius:12px;padding:18px 16px;
           position:relative;overflow:hidden;transition:transform .2s}
     .card:hover{transform:translateY(-3px)}
@@ -112,6 +112,17 @@
     .evt-cam{font-size:0.6rem;color:#4fc3f7;flex-shrink:0}
     .evt-time{font-size:0.6rem;color:#445;flex-shrink:0}
     .no-events{color:#334;text-align:center;margin-top:50px;font-size:0.82rem}
+
+    /* AI INSIGHTS */
+    .insight-item{display:flex;align-items:flex-start;gap:10px;background:#111827;
+                  border-radius:8px;padding:9px 12px;font-size:0.75rem;line-height:1.4}
+    .insight-icon{font-size:1rem;flex-shrink:0}
+    .insight-text{color:#bbc;flex:1}
+    .insight-text b{color:#e0e6f0}
+    .insight-good{border-left:3px solid #66bb6a}
+    .insight-warn{border-left:3px solid #ffa726}
+    .insight-alert{border-left:3px solid #ef5350}
+    .insight-info{border-left:3px solid #4fc3f7}
   </style>
 </head>
 <body>
@@ -133,17 +144,17 @@
 
 <div class="main">
 
-  <!-- 6 STAT CARDS -->
+  <!-- STAT CARDS -->
   <div class="cards">
     <div class="card blue">
-      <div class="card-label">Total Staff Members</div>
-      <div class="card-value" id="totalStaff">0</div>
-      <div class="card-sub">Present &ge;90s &nbsp;·&nbsp; Peak <span id="peakOccupancy">0</span></div>
+      <div class="card-label">Unique Visitors</div>
+      <div class="card-value" id="uniqueVisitors">0</div>
+      <div class="card-sub">In: <span id="totalEntries">0</span> &nbsp;·&nbsp; Out: <span id="totalExits">0</span></div>
     </div>
     <div class="card green">
       <div class="card-label">In Store Now</div>
       <div class="card-value" id="peopleInStore">0</div>
-      <div class="card-sub">Active right now</div>
+      <div class="card-sub">Peak: <span id="peakOccupancy">0</span> &nbsp;·&nbsp; Staff: <span id="totalStaff">0</span></div>
     </div>
     <div class="card orange">
       <div class="card-label">Avg Dwell Time</div>
@@ -227,15 +238,31 @@
 
     </div>
 
-    <!-- RIGHT: event feed -->
-    <div class="panel">
-      <div class="panel-title">
-        Live Event Feed
-        <span class="panel-badge" id="eventCount">0 events</span>
+    <!-- RIGHT: insights + event feed -->
+    <div style="display:flex;flex-direction:column;gap:18px">
+
+      <!-- AI INSIGHTS -->
+      <div class="panel" id="insightsPanel">
+        <div class="panel-title">
+          AI Store Insights
+          <span class="panel-badge" style="background:#1a1a3e;color:#ab47bc">Live</span>
+        </div>
+        <div id="insightsList" style="display:flex;flex-direction:column;gap:8px">
+          <div class="no-events">Waiting for data...</div>
+        </div>
       </div>
-      <div class="event-feed" id="eventFeed">
-        <div class="no-events">Waiting for events...</div>
+
+      <!-- EVENT FEED -->
+      <div class="panel">
+        <div class="panel-title">
+          Live Event Feed
+          <span class="panel-badge" id="eventCount">0 events</span>
+        </div>
+        <div class="event-feed" id="eventFeed">
+          <div class="no-events">Waiting for events...</div>
+        </div>
       </div>
+
     </div>
 
   </div>
@@ -283,16 +310,20 @@ function connect() {
 // ── Main update ───────────────────────────────────────────
 function updateDashboard(store, latestEvent, zoneDwellAvg) {
   // Stat cards
-  document.getElementById("totalStaff").textContent      = store.total_staff || 0;
+  document.getElementById("uniqueVisitors").textContent  = store.unique_visitors || 0;
+  document.getElementById("totalEntries").textContent    = store.total_entries   || 0;
+  document.getElementById("totalExits").textContent      = store.total_exits     || 0;
+  document.getElementById("totalStaff").textContent      = store.total_staff     || 0;
   if (store.peak_people_in_store !== undefined)
-    document.getElementById("peakOccupancy").textContent  = store.peak_people_in_store;
+    document.getElementById("peakOccupancy").textContent = store.peak_people_in_store;
   if (store.occlusion_rate !== undefined)
-    document.getElementById("occlusionRate").textContent  = (store.occlusion_rate || 0) + "%";
+    document.getElementById("occlusionRate").textContent = (store.occlusion_rate || 0) + "%";
   document.getElementById("peopleInStore").textContent  = store.people_in_store || 0;
   document.getElementById("avgDwell").textContent       = (store.avg_dwell_sec  || 0) + "s";
   document.getElementById("engagementRate").textContent = (store.engagement_rate|| 0) + "%";
   document.getElementById("conversionRate").textContent = (store.conversion_rate|| 0) + "%";
   document.getElementById("queueDepth").textContent     = store.queue_depth     || 0;
+  updateInsights(store);
 
   // Alert banner — any zone with 3+ people
   renderAlerts(store.alert_zones);
@@ -421,6 +452,70 @@ function addEventToFeed(evt) {
 
   feed.insertBefore(item, feed.firstChild);
   while (feed.children.length > 25) feed.removeChild(feed.lastChild);
+}
+
+// ── AI Insights (client-side rule engine) ────────────────
+function updateInsights(store) {
+  const insights = [];
+  const eng  = store.engagement_rate  || 0;
+  const conv = store.conversion_rate  || 0;
+  const dwell = store.avg_dwell_sec   || 0;
+  const queue = store.queue_depth     || 0;
+  const occ  = store.occlusion_rate   || 0;
+  const vis  = store.unique_visitors  || 0;
+  const drop = Math.max(0, eng - conv).toFixed(1);
+
+  if (vis === 0) {
+    insights.push({icon:"📡", cls:"info",  text:"Waiting for visitor data from the camera pipeline..."});
+  } else {
+    // Engagement insight
+    if (eng >= 70)
+      insights.push({icon:"🛍️", cls:"good",  text:`<b>High engagement (${eng}%)</b> — most shoppers are actively browsing products.`});
+    else if (eng >= 40)
+      insights.push({icon:"🛍️", cls:"info",  text:`<b>Moderate engagement (${eng}%)</b> — consider repositioning displays to attract more browsers.`});
+    else if (eng > 0)
+      insights.push({icon:"⚠️", cls:"warn",  text:`<b>Low engagement (${eng}%)</b> — most visitors aren't stopping at product zones.`});
+
+    // Conversion insight
+    if (conv >= 60)
+      insights.push({icon:"💳", cls:"good",  text:`<b>Strong conversion (${conv}%)</b> — majority of visitors reached the billing counter.`});
+    else if (conv >= 30)
+      insights.push({icon:"💳", cls:"info",  text:`<b>Conversion at ${conv}%</b> — ${drop}% of engaged shoppers left without purchasing.`});
+    else if (conv > 0)
+      insights.push({icon:"📉", cls:"warn",  text:`<b>Low conversion (${conv}%)</b> — high drop-off after browsing. Promotions near billing could help.`});
+
+    // Dwell insight
+    if (dwell >= 30)
+      insights.push({icon:"⏱️", cls:"good",  text:`<b>Average dwell ${dwell}s</b> — shoppers spending quality time in zones.`});
+    else if (dwell >= 10)
+      insights.push({icon:"⏱️", cls:"info",  text:`<b>Average dwell ${dwell}s</b> — moderate browsing time per zone.`});
+    else if (dwell > 0)
+      insights.push({icon:"⚡", cls:"warn",  text:`<b>Short dwell (${dwell}s)</b> — visitors moving quickly through zones.`});
+  }
+
+  // Queue insight
+  if (queue >= 4)
+    insights.push({icon:"🚨", cls:"alert", text:`<b>Queue depth ${queue}</b> — billing counter is congested. Consider adding staff.`});
+  else if (queue >= 2)
+    insights.push({icon:"🧾", cls:"warn",  text:`<b>${queue} people at billing</b> — queue is building up.`});
+  else if (queue === 1)
+    insights.push({icon:"🧾", cls:"info",  text:"<b>1 person at billing</b> — queue is clear."});
+
+  // Occlusion insight
+  if (occ >= 30)
+    insights.push({icon:"👁️", cls:"alert", text:`<b>High occlusion (${occ}%)</b> — crowded frames are reducing detection accuracy.`});
+  else if (occ >= 15)
+    insights.push({icon:"👁️", cls:"warn",  text:`<b>Occlusion at ${occ}%</b> — some bounding-box overlap detected.`});
+
+  const list = document.getElementById("insightsList");
+  if (!list) return;
+  list.innerHTML = "";
+  insights.forEach(i => {
+    const el = document.createElement("div");
+    el.className = `insight-item insight-${i.cls}`;
+    el.innerHTML = `<span class="insight-icon">${i.icon}</span><span class="insight-text">${i.text}</span>`;
+    list.appendChild(el);
+  });
 }
 
 // ── Start ─────────────────────────────────────────────────

@@ -1,14 +1,29 @@
 # RetailIQ — Real-Time Store Intelligence
 
-Turn raw multi-camera CCTV footage into **live store analytics** — occupancy,
-dwell time, product engagement, billing conversion, and crowding alerts — from a
-**single `docker compose up`**, on CPU, with **zero setup**.
+> **Hackathon submission** — multi-camera retail analytics on a single CPU, zero setup.
+
+Turn raw multi-camera CCTV footage into **live store analytics** — unique visitors,
+occupancy, dwell time, product engagement, billing conversion, crowding alerts, and
+**AI-generated store insights** — from a **single `docker compose up`**, on CPU,
+with **zero setup**.
 
 The system is split into a **computer-vision detector** (YOLOv8 + tracking +
 cross-camera re-identification) and a **FastAPI service** that ingests events,
 computes business KPIs, and streams them to a live dashboard over WebSocket.
 
 > 📐 Architecture: [`DESIGN.md`](DESIGN.md) &nbsp;•&nbsp; 🤔 Engineering decisions & trade-offs: [`CHOICES.md`](CHOICES.md)
+
+---
+
+## What makes this different
+
+| Feature | Detail |
+|---|---|
+| **Cross-camera Re-ID** | The same person is counted **once** across all 5 cameras — no double-counting |
+| **Zero calibration** | Spatial-temporal handoff + HSV appearance matching, no GPU, no training |
+| **Business + ops separation** | Dashboard answers *"what's in the store?"*; `/system` + Grafana answer *"is the system healthy?"* |
+| **AI Store Insights** | Live rule-engine panel interprets metrics in plain language (engagement, drop-off, queue alerts) |
+| **One command** | `docker compose up` — sample footage baked in, no files to download |
 
 ---
 
