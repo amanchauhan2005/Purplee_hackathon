@@ -14,16 +14,24 @@ to events.jsonl (project root). Three event families, matching the sample:
                            wait_seconds, queue_position_at_join, abandoned, ...
 
 Staff are excluded from the zone/queue streams (graded "staff exclusion").
+
+PERFORMANCE: The file handle is opened once and kept open (no open/close per
+event). Writes are buffered and flushed every FLUSH_INTERVAL events to keep disk
+I/O off the hot path. On reset() the handle is closed and reopened.
 """
 import os
 import json
 import uuid
 import threading
 from datetime import datetime
+import atexit
 
 _LOCK = threading.Lock()
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _PATH = os.getenv("EVENTS_LOG", os.path.join(_ROOT, "events.jsonl"))
+_FH = None                # persistent file handle (opened once in reset())
+_FLUSH_COUNTER = 0
+FLUSH_INTERVAL = 10       # flush to disk every N writes (not every single one)
 
 # zone_name -> (zone_type, is_revenue_zone)   — drives zone_type + is_revenue_zone
 ZONE_META = {
@@ -61,22 +69,44 @@ def _iso(ts):
         return datetime.now().isoformat()
 
 
+def _close():
+    global _FH
+    if _FH is not None:
+        _FH.flush()
+        _FH.close()
+        _FH = None
+
+
 def _write(obj):
-    line = json.dumps(obj)
+    global _FLUSH_COUNTER
+    line = json.dumps(obj) + "\n"
     with _LOCK:
-        with open(_PATH, "a", encoding="utf-8") as f:
-            f.write(line + "\n")
+        fh = _FH
+        if fh is None:
+            return
+        fh.write(line)
+        _FLUSH_COUNTER += 1
+        if _FLUSH_COUNTER >= FLUSH_INTERVAL:
+            fh.flush()
+            _FLUSH_COUNTER = 0
 
 
 def reset():
     """Truncate events.jsonl — called once at API startup for a clean run."""
+    _close()
     with _LOCK:
         os.makedirs(os.path.dirname(_PATH), exist_ok=True)
-        open(_PATH, "w", encoding="utf-8").close()
+        global _FH, _FLUSH_COUNTER
+        _FH = open(_PATH, "w", encoding="utf-8")
+        _FLUSH_COUNTER = 0
 
 
 def path():
     return _PATH
+
+
+# Ensure the file handle is closed on interpreter exit.
+atexit.register(_close)
 
 
 def _zone(store_id, cam, pid, etype, zone_name, ts, hx, hy, g, a, ab):
