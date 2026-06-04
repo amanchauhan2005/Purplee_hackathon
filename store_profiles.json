@@ -1,0 +1,40 @@
+{
+  "_comment": "Master multi-store profile. Every per-store difference lives here as DATA, not code. The detector + API + dashboard read this. Reference coords (zones, homography) are per-camera, per-store — nothing is shared between stores.",
+  "S1": {
+    "name": "Store 1",
+    "video_resolution": [1920, 1080],
+    "frame_canvas": [640, 360],
+    "cameras": {
+      "S1_CAM1": "zone",
+      "S1_CAM2": "zone",
+      "S1_CAM3": "entry",
+      "S1_CAM5": "billing"
+    },
+    "time_synced": true,
+    "cross_camera_reid": true,
+    "staff_detection": "time",
+    "pos_csv": "POS - sample transactions.csv",
+    "pos_store_id": "ST1008",
+    "layout": "Store 1 - layout.png",
+    "layout_size": [1538, 788]
+  },
+  "S2": {
+    "name": "Store 2",
+    "video_resolution": [960, 1080],
+    "frame_canvas": [540, 608],
+    "cameras": {
+      "S2_entry1": "entry",
+      "S2_entry2": "entry",
+      "S2_zone": "zone",
+      "S2_billing": "billing"
+    },
+    "time_synced": false,
+    "cross_camera_reid": false,
+    "staff_detection": "pink_uniform",
+    "pos_csv": null,
+    "events_sample": "sample_events.jsonl",
+    "events_store_id": "store_1076",
+    "layout": "store 2 - layout.png",
+    "layout_size": [960, 1210]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "_comment": "Store 2 billing cam (CAM6), 540x608. Central cash counter + queue approach; pink cashier behind counter.",
+  "_camera": "S2_billing",
+  "entry_direction": "none",
+  "entry_line_x": 0,
+  "entry_line_y": 0,
+  "bottleneck_limit": 3,
+  "zones": {
+    "Cash_Counter_Desk": [[240, 150], [470, 150], [470, 390], [240, 390]],
+    "Counter_Queue": [[215, 390], [485, 390], [485, 565], [215, 565]],
+    "Front_Wall_Shelves": [[0, 0], [210, 0], [210, 240], [0, 240]],
+    "FOH_Center": [[0, 240], [220, 240], [220, 606], [0, 606]]
+  }
+}

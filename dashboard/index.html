@@ -128,9 +128,15 @@
 <body>
 
 <nav class="navbar">
-  <div class="logo">Retail<span>IQ</span> &nbsp;|&nbsp; Brigade Road — Store Intelligence</div>
+  <div class="logo">Retail<span>IQ</span> &nbsp;|&nbsp; <span id="storeName">Store</span></div>
   <div class="nav-right">
-    <div style="font-size:0.75rem;color:#556677" id="camCount">0 cameras active</div>
+    <div style="font-size:0.75rem;color:#556677;display:flex;gap:12px">
+      <a href="/?store=ST1008" id="sw-ST1008" style="color:#4fc3f7;text-decoration:none;font-weight:600">Store 1</a>
+      <a href="/?store=ST1076" id="sw-ST1076" style="color:#556677;text-decoration:none">Store 2</a>
+      <span style="color:#334">|</span>
+      <a href="/compare-view" style="color:#ab47bc;text-decoration:none">Compare</a>
+    </div>
+    <span style="font-size:0.75rem;color:#556677" id="camCount">0 cameras</span>
     <div class="status-dot">
       <div class="dot" id="statusDot"></div>
       <span id="statusText">Connecting...</span>
@@ -269,8 +275,18 @@
 </div>
 
 <script>
-const WS_URL    = "ws://127.0.0.1:8000/ws";
-const STATE_URL = "http://127.0.0.1:8000/state";
+const params   = new URLSearchParams(window.location.search);
+const STORE_ID = params.get("store") || "ST1008";
+const WS_URL   = `ws://127.0.0.1:8000/ws?store_id=${STORE_ID}`;
+const STATE_URL = `http://127.0.0.1:8000/state?store_id=${STORE_ID}`;
+
+const STORE_NAMES = {"ST1008":"Store 1 — Brigade Road","ST1076":"Store 2 — Indiranagar"};
+document.getElementById("storeName").textContent = STORE_NAMES[STORE_ID] || "Store";
+document.getElementById("sw-ST1008").style.fontWeight = STORE_ID==="ST1008"?"700":"400";
+document.getElementById("sw-ST1008").style.color      = STORE_ID==="ST1008"?"#4fc3f7":"#556677";
+document.getElementById("sw-ST1076").style.fontWeight = STORE_ID==="ST1076"?"700":"400";
+document.getElementById("sw-ST1076").style.color      = STORE_ID==="ST1076"?"#4fc3f7":"#556677";
+
 let socket, reconnectTimer, eventTotal = 0;
 
 // ── WebSocket ─────────────────────────────────────────────

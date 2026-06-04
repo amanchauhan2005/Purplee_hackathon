@@ -50,10 +50,17 @@ def main():
                         help="Run headless — no OpenCV windows (faster). "
                              "By default every camera opens a live window.")
     parser.add_argument("--cams", nargs="*", default=None,
-                        help="Specific cameras to run, e.g. --cams CAM_1 CAM_3")
+                        help="Specific cameras to run, e.g. --cams S1_CAM1 S1_CAM3")
+    parser.add_argument("--store", choices=["S1", "S2"], default=None,
+                        help="Run only one store's cameras (S1 or S2). "
+                             "Stores are independent — usually run one at a time.")
     args = parser.parse_args()
 
     cameras   = args.cams if args.cams else list(CAMERA_CONFIGS.keys())
+    if args.store:
+        cameras = [c for c in cameras if c.startswith(args.store + "_")]
+        if not cameras:
+            print(f"[RUNNER] No cameras for store {args.store}"); sys.exit(1)
     show      = not args.no_show   # videos shown by default; --no-show = headless
     results   = {}
     # API base is env-configurable so the detector container can reach the

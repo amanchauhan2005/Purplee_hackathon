@@ -1,0 +1,19 @@
+{
+  "_comment": "Per-store layout coordinate systems. Reference coords differ per store AND per camera — nothing shared. One H per camera (8 total), grouped into 2 layouts.",
+  "S1": {
+    "layout_image": "Store 1 - layout.png",
+    "layout_size": [1538, 788],
+    "orientation": "landscape",
+    "cameras": ["S1_CAM1", "S1_CAM2", "S1_CAM3", "S1_CAM5"],
+    "cross_camera_reid": true,
+    "note": "cameras time-synced + overlap central F.O.H -> geometric dedup works"
+  },
+  "S2": {
+    "layout_image": "store 2 - layout.png",
+    "layout_size": [960, 1210],
+    "orientation": "portrait",
+    "cameras": ["S2_entry1", "S2_entry2", "S2_zone", "S2_billing"],
+    "cross_camera_reid": false,
+    "note": "cameras from different days + non-overlapping areas -> per-camera counts; still projected onto the shared layout for one zone map + heatmap"
+  }
+}

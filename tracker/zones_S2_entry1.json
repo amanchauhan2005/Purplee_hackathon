@@ -1,0 +1,13 @@
+{
+  "_comment": "Store 2 entry cam 1 (CAM1), 540x608. People enter from the door at top, walk down into FOH. Flip Outside/FOH if entries count backwards.",
+  "_camera": "S2_entry1",
+  "entry_direction": "top_to_bottom",
+  "entry_line_x": 0,
+  "entry_line_y": 350,
+  "bottleneck_limit": 3,
+  "zones": {
+    "FOH_Center": [[0, 0], [538, 0], [538, 260], [0, 260]],
+    "Entrance_Threshold": [[0, 260], [538, 260], [538, 450], [0, 450]],
+    "Outside": [[0, 450], [538, 450], [538, 606], [0, 606]]
+  }
+}

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>RetailIQ — Store Comparison</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#0a0e1a;color:#e0e6f0;font-family:'Segoe UI',sans-serif;min-height:100vh}
+  .nav{background:#0d1321;border-bottom:1px solid #1e2d45;padding:16px 30px;display:flex;
+       align-items:center;justify-content:space-between}
+  .logo{font-size:1.3rem;font-weight:700;color:#4fc3f7;letter-spacing:1px}
+  .logo span{color:#fff}
+  .nav-links{display:flex;gap:16px}
+  .nav-links a{color:#8899aa;text-decoration:none;font-size:.85rem}
+  .nav-links a:hover{color:#4fc3f7}
+  .main{padding:26px 30px;max-width:1200px;margin:0 auto}
+  h1{font-size:1.1rem;color:#cdd;margin-bottom:4px}
+  .sub{color:#667;font-size:.8rem;margin-bottom:22px}
+  .section{margin-bottom:28px}
+  .section-title{font-size:.85rem;color:#8899aa;text-transform:uppercase;letter-spacing:1px;
+                 margin-bottom:12px;border-bottom:1px solid #1e2d45;padding-bottom:8px}
+  table{width:100%;border-collapse:collapse;background:#0d1321;border:1px solid #1e2d45;border-radius:12px;overflow:hidden;margin-bottom:20px}
+  th,td{padding:12px 16px;text-align:center;border-bottom:1px solid #16223a}
+  thead th{background:#111a2e;font-size:.75rem;color:#8899aa;text-transform:uppercase;letter-spacing:1px}
+  thead th.s1{color:#4fc3f7}
+  thead th.s2{color:#ab47bc}
+  tbody tr:last-child td{border-bottom:none}
+  td.kpi{text-align:left;color:#9fb0c4;font-size:.82rem}
+  td.val{font-size:1.2rem;font-weight:700}
+  td.val.s1v{color:#4fc3f7}
+  td.val.s2v{color:#ab47bc}
+  td.win{position:relative}
+  td.win::after{content:'▲ better';position:absolute;top:4px;right:8px;font-size:.5rem;color:#66bb6a;font-weight:600}
+  .winbg{background:rgba(102,187,106,.10)}
+  .note{margin-top:18px;color:#667;font-size:.78rem;line-height:1.5}
+  .empty{padding:40px;text-align:center;color:#445}
+  .store-badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:.65rem;font-weight:600}
+  .store-badge.s1{background:#0d2140;color:#4fc3f7;border:1px solid #1a3a6a}
+  .store-badge.s2{background:#2a0d3a;color:#ab47bc;border:1px solid #4a1a6a}
+  .tag{font-size:.62rem;color:#556677;font-weight:400}
+  .fade-in{animation:fadeIn .4s ease}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <div class="logo">Retail<span>IQ</span> &nbsp;|&nbsp; Store Comparison</div>
+  <div class="nav-links">
+    <a href="/?store=ST1008">Store 1</a>
+    <a href="/?store=ST1076">Store 2</a>
+    <span style="color:#334">|</span>
+    <span style="color:#4fc3f7;font-size:.85rem;font-weight:600">Compare</span>
+  </div>
+</nav>
+<div class="main">
+  <h1>Store 1 vs Store 2 — head-to-head</h1>
+  <div class="sub">Live numbers from the API · historical KPIs from <code>events.jsonl</code> · refreshes every 3s · ▲ marks the better store</div>
+  <div id="out"><div class="empty">Waiting for data… run <code>python run_all.py --no-show</code> (both stores).</div></div>
+</div>
+<script>
+const LIVE_KPIS = [
+  ["people_in_store","In Store Now",1,v=>v],
+  ["peak_people_in_store","Peak Occupancy",1,v=>v],
+  ["queue_depth","Queue at Billing",-1,v=>v],
+  ["avg_dwell_sec","Avg Dwell (live)",1,v=>v+"s"],
+  ["occlusion_rate","Occlusion Rate",-1,v=>v+"%"],
+  ["cameras_active","Cameras Active",1,v=>v],
+  ["zone_count","Active Zones",0,v=>v],
+];
+const HIST_KPIS = [
+  ["unique_visitors","Unique Visitors",1,v=>v],
+  ["entries","Footfall (entries)",1,v=>v],
+  ["avg_dwell_sec","Avg Dwell (full)",1,v=>v+"s"],
+  ["engagement_rate","Engagement",1,v=>v+"%"],
+  ["conversion_rate","Conversion",1,v=>v+"%"],
+  ["pct_female","Female share",0,v=>v+"%"],
+  ["top_age_bucket","Top age group",0,v=>v],
+  ["queue_completed","Checkouts completed",1,v=>v],
+  ["abandon_rate","Queue abandon rate",-1,v=>v+"%"],
+  ["avg_wait_sec","Avg queue wait",-1,v=>v+"s"],
+  ["staff","Staff detected",0,v=>v],
+];
+function winFlag(v, otherV, dir){
+  if(dir===0 || typeof v!=="number" || typeof otherV!=="number" || v===otherV) return false;
+  return dir>0 ? v>otherV : (v>0 && otherV>0 && v<otherV);
+}
+function cell(v, otherV, dir, cls){
+  if(v===undefined || v===null) return `<td class="${cls} val">—</td>`;
+  const win = winFlag(v, otherV, dir);
+  return `<td class="${cls} val ${win?'win winbg':''}">${v}</td>`;
+}
+function makeTable(kpis, s1, s2, s1Name, s2Name){
+  if(!s1 && !s2) return "";
+  const rows = kpis.map(([k,label,dir,fmt])=>{
+    const v1 = s1 ? fmt(s1[k]) : "—", v2 = s2 ? fmt(s2[k]) : "—";
+    const w1 = s1 && s2 ? winFlag(s1[k], s2[k], dir) : false;
+    const w2 = s1 && s2 ? winFlag(s2[k], s1[k], dir) : false;
+    return `<tr>
+      <td class="kpi">${label}</td>
+      <td class="s1v val ${w1?'win winbg':''}">${v1}</td>
+      <td class="s2v val ${w2?'win winbg':''}">${v2}</td>
+    </tr>`;
+  });
+  return `<table>
+    <thead><tr><th style="text-align:left">KPI</th>
+      <th class="s1">${s1Name||'Store 1'}</th>
+      <th class="s2">${s2Name||'Store 2'}</th></tr></thead>
+    <tbody>${rows.join("")}</tbody></table>`;
+}
+async function tick(){
+  let data;
+  try{ data = await (await fetch("/compare")).json(); }catch(e){ return; }
+  const stores = data.stores||{}, live = data.live||{};
+  const s1 = stores["ST1008"], s2 = stores["ST1076"];
+  const l1 = live["ST1008"], l2 = live["ST1076"];
+  const out = document.getElementById("out");
+  const s1n = (s1&&s1.name)||"Store 1", s2n = (s2&&s2.name)||"Store 2";
+  if(!s1 && !s2 && !l1 && !l2) return;
+
+  let html = "";
+  // ── Live snapshot ──
+  if(l1 || l2){
+    html += `<div class="section fade-in"><div class="section-title">Live Snapshot <span class="tag">from API state</span></div>`;
+    html += makeTable(LIVE_KPIS, l1, l2, s1n, s2n);
+    // queue_alert indicator
+    const a1 = l1 && l1.queue_alert ? '<span class="store-badge s1" style="background:#2e0a0a;color:#ef5350">⚠ CROWDED</span>' : '<span class="store-badge s1" style="background:#0d2140;color:#66bb6a">✓ CLEAR</span>';
+    const a2 = l2 && l2.queue_alert ? '<span class="store-badge s2" style="background:#2e0a0a;color:#ef5350">⚠ CROWDED</span>' : '<span class="store-badge s2" style="background:#2a0d3a;color:#66bb6a">✓ CLEAR</span>';
+    html += `<div style="display:flex;gap:16px;margin-top:-4px;margin-bottom:18px">
+      <div style="font-size:.75rem;color:#8899aa">Queue Alert: ${a1}</div>
+      <div style="font-size:.75rem;color:#8899aa">${a2}</div>
+    </div></div>`;
+  }
+  // ── Historical KPIs ──
+  if(s1 || s2){
+    html += `<div class="section fade-in"><div class="section-title">Historical KPIs <span class="tag">from events.jsonl</span></div>`;
+    html += makeTable(HIST_KPIS, s1, s2, s1n, s2n);
+    // Zone breakdown
+    if((s1 && s1.zone_by_type) || (s2 && s2.zone_by_type)){
+      html += `<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:8px">`;
+      [s1,s2].forEach((s,i)=>{
+        if(!s || !s.zone_by_type) return;
+        const zt = s.zone_by_type;
+        const keys = Object.keys(zt);
+        if(!keys.length) return;
+        html += `<div style="background:#0d1321;border:1px solid #1e2d45;border-radius:8px;padding:12px">
+          <div style="font-size:.7rem;color:#8899aa;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">${i===0?s1n:s2n} — Zone Activity</div>`;
+        keys.forEach(k=>{ html += `<div style="display:flex;justify-content:space-between;font-size:.78rem;padding:3px 0;border-bottom:1px solid #111827"><span style="color:#9fb0c4">${k}</span><span style="font-weight:700">${zt[k]}</span></div>`; });
+        html += `</div>`;
+      });
+      html += `</div>`;
+    }
+    html += `</div>`;
+  }
+  out.innerHTML = html;
+}
+tick(); setInterval(tick, 3000);
+</script>
+</body>
+</html>

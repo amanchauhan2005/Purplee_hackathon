@@ -104,6 +104,14 @@ class StateMachine:
                     "camera_id":self.camera_id,"timestamp":time.time()}
         return None
 
+    # ── External staff flag (e.g. Store 2 pink-uniform detection) ──
+    def mark_staff(self, pid):
+        p = self.active_people.get(pid)
+        if p is not None and not p["is_staff"]:
+            p["is_staff"] = True
+            self.staff_count += 1
+            GLOBAL_REID.mark_as_staff(pid)
+
     # ── MAIN UPDATE ───────────────────────────────────────────
     def update(self, detected_ids: dict, cam_config: dict = None):
         if cam_config is None: cam_config = {}
@@ -124,7 +132,7 @@ class StateMachine:
                 if old:
                     d = self.recently_left.pop(old)
                     self.active_people[pid] = {
-                        "zone":zone,"zone_entry":now,"store_entry":d["store_entry"],
+                        "zone":zone,"zone_entry":now,"store_entry":now,  # fresh clock on re-entry → churned ids no longer inherit old time and over-flag as staff
                         "last_feet":(fx,fy),"is_staff":d.get("is_staff",False),
                         "crossed": zone not in OUTSIDE_ZONES,  # inside only if truly inside
                         "real_customer":True,"prev_zone":d.get("last_zone")
@@ -164,12 +172,13 @@ class StateMachine:
                         self.total_entries += 1
                         fired.append({"event":"ENTRY","id":pid,"zone":zone,
                                       "camera_id":self.camera_id,"is_staff":False,
-                                      "timestamp":now})
+                                      "feet_x":fx,"feet_y":fy,"timestamp":now})
                     elif ztrans == "EXIT" and p["crossed"]:
                         p["crossed"] = False
                         self.total_exits += 1
                         fired.append({"event":"EXIT","id":pid,"zone":zone,
-                                      "camera_id":self.camera_id,"timestamp":now})
+                                      "camera_id":self.camera_id,
+                                      "feet_x":fx,"feet_y":fy,"timestamp":now})
                 else:
                     # Zone cameras: update real_customer flag only — NO ENTRY/EXIT events.
                     # ENTRY/EXIT counting is exclusively the gate camera's job (CAM_3).
@@ -206,6 +215,7 @@ class StateMachine:
                             "duration_sec":round(dwell,2),
                             "camera_id":self.camera_id,
                             "is_staff":p["is_staff"],
+                            "feet_x":fx,"feet_y":fy,
                             "timestamp":now
                         })
 
@@ -233,8 +243,9 @@ class StateMachine:
                 fired.append({"event":"DWELL","id":pid,
                               "zone":p["zone"],"new_zone":None,
                               "duration_sec":round(dwell,2),
-                              "camera_id":self.camera_id,
-                              "is_staff":p["is_staff"],"timestamp":now})
+                              "camera_id":self.camera_id,"is_staff":p["is_staff"],
+                              "feet_x":p["last_feet"][0],"feet_y":p["last_feet"][1],
+                              "timestamp":now})
 
             # We do NOT fire EXIT just because a person left the gate frame —
             # that's ambiguous (they may have walked deeper INTO the store).

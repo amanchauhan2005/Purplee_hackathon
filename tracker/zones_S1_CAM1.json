@@ -1,0 +1,14 @@
+{
+  "_comment": "Store 1 CAM1 — back-wall zone cam (640x360). First-pass zones from grid frame; refine with homography later.",
+  "_camera": "S1_CAM1",
+  "entry_direction": "none",
+  "entry_line_x": 0,
+  "entry_line_y": 0,
+  "bottleneck_limit": 3,
+  "zones": {
+    "Nail_Counter": [[220, 250], [430, 250], [470, 358], [190, 358]],
+    "Back_Wall_Shelves": [[0, 0], [638, 0], [638, 150], [0, 150]],
+    "Back_Wall_Aisle": [[0, 150], [638, 150], [638, 255], [0, 255]],
+    "FOH_Passage": [[0, 255], [638, 255], [638, 358], [0, 358]]
+  }
+}

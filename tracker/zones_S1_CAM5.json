@@ -1,0 +1,13 @@
+{
+  "_comment": "Store 1 CAM5 — billing cam (640x360). Counter desk + queue = billing zones (conversion + queue depth).",
+  "_camera": "S1_CAM5",
+  "entry_direction": "none",
+  "entry_line_x": 0,
+  "entry_line_y": 0,
+  "bottleneck_limit": 3,
+  "zones": {
+    "Cash_Counter_Desk": [[90, 170], [330, 170], [330, 358], [90, 358]],
+    "Counter_Queue": [[330, 120], [545, 120], [545, 358], [330, 358]],
+    "Front_Wall_Shelves": [[0, 40], [120, 40], [120, 358], [0, 358]]
+  }
+}

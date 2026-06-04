@@ -1,0 +1,14 @@
+{
+  "_comment": "Store 2 zone cam (CAM2), 540x608. Zones at FLOOR level (where feet land), not on the shelves: feet of people browsing the left wall sit in the lower-left; centre/right floor is FOH.",
+  "_camera": "S2_zone",
+  "entry_direction": "none",
+  "entry_line_x": 0,
+  "entry_line_y": 0,
+  "bottleneck_limit": 3,
+  "zones": {
+    "Front_Wall_Shelves": [[0, 260], [210, 260], [210, 608], [0, 608]],
+    "FOH_Center": [[210, 400], [538, 400], [538, 608], [210, 608]],
+    "Back_Wall_Aisle": [[210, 230], [538, 230], [538, 400], [210, 400]],
+    "Back_Wall_Shelves": [[210, 0], [538, 0], [538, 230], [210, 230]]
+  }
+}

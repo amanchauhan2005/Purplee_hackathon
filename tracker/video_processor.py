@@ -10,6 +10,8 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from zone_config import load_zones, FRAME_WIDTH, FRAME_HEIGHT
 from state_machine import StateMachine
 from reid import GLOBAL_REID   # Shared across all cameras
+from demographics import DEMOGRAPHICS   # age/gender for canonical schema
+from staff_classifier import is_pink_uniform   # Store 2 pink-uniform staff
 
 # ============================================================
 # CAMERA CONFIG — FIX 4: Multi-camera support
@@ -46,12 +48,21 @@ _ROOT      = os.path.dirname(_HERE)
 VIDEO_DIR  = os.getenv("VIDEO_DIR", os.path.join(_ROOT, "data", "videos"))
 SAMPLE_DIR = os.path.join(_ROOT, "data", "sample")
 
+# ── Real store footage (dev box). Two stores; cameras named by ROLE. ──
+#   Store 1: 1920×1080, time-synced, has matching POS CSV (ST1008).
+#   Store 2:  960×1080, cams from different days, matches sample_events.jsonl.
+_S1_DIR = r"D:\downloads\Store 1-20260602T101818Z-3-001ec38db8\Store 1"
+_S2_DIR = r"D:\downloads\Store 2-20260602T101819Z-3-001099f208 (1)\Store 2"
+
 _DEV_PATHS = {
-    "CAM_1": r"D:\downloads\CCTV Footage-20260529T160731Z-3-00144614ea\CCTV Footage\CAM 1.mp4",
-    "CAM_2": r"D:\downloads\CCTV Footage-20260529T160731Z-3-00144614ea\CCTV Footage\CAM 2.mp4",
-    "CAM_3": r"D:\downloads\CCTV Footage-20260529T160731Z-3-00144614ea\CCTV Footage\CAM 3.mp4",
-    "CAM_4": r"D:\downloads\CCTV Footage-20260529T160731Z-3-00144614ea\CCTV Footage\CAM 4.mp4",
-    "CAM_5": r"D:\downloads\CCTV Footage-20260529T160731Z-3-00144614ea\CCTV Footage\CAM 5.mp4",
+    "S1_CAM1":    os.path.join(_S1_DIR, "CAM 1 - zone.mp4"),
+    "S1_CAM2":    os.path.join(_S1_DIR, "CAM 2 - zone.mp4"),
+    "S1_CAM3":    os.path.join(_S1_DIR, "CAM 3 - entry.mp4"),
+    "S1_CAM5":    os.path.join(_S1_DIR, "CAM 5 - billing.mp4"),
+    "S2_entry1":  os.path.join(_S2_DIR, "entry 1.mp4"),
+    "S2_entry2":  os.path.join(_S2_DIR, "entry 2.mp4"),
+    "S2_zone":    os.path.join(_S2_DIR, "zone.mp4"),
+    "S2_billing": os.path.join(_S2_DIR, "billing_area.mp4"),
 }
 
 
@@ -65,12 +76,26 @@ def resolve_video(cam_id: str) -> str:
     return os.path.join(SAMPLE_DIR, f"{cam_id}.mp4")       # 3) bundled sample fallback
 
 
+# Per-store detection canvas — preserve aspect ratio so people aren't distorted:
+#   Store 1 1920×1080 (16:9) → 640×360 ;  Store 2 960×1080 (≈8:9) → 540×608
+_S1_CANVAS = (640, 360)
+_S2_CANVAS = (540, 608)
+
+
+def _cam(cam_id, store, role, canvas):
+    return {"path": resolve_video(cam_id), "store": store, "role": role,
+            "frame_width": canvas[0], "frame_height": canvas[1], "entry_line_y": 0}
+
+
 CAMERA_CONFIGS = {
-    "CAM_1": {"path": resolve_video("CAM_1"), "entry_line_y": 120},
-    "CAM_2": {"path": resolve_video("CAM_2"), "entry_line_y": 0},
-    "CAM_3": {"path": resolve_video("CAM_3"), "entry_line_y": 0},
-    "CAM_4": {"path": resolve_video("CAM_4"), "entry_line_y": 0},
-    "CAM_5": {"path": resolve_video("CAM_5"), "entry_line_y": 0},
+    "S1_CAM1":    _cam("S1_CAM1",    "S1", "zone",    _S1_CANVAS),
+    "S1_CAM2":    _cam("S1_CAM2",    "S1", "zone",    _S1_CANVAS),
+    "S1_CAM3":    _cam("S1_CAM3",    "S1", "entry",   _S1_CANVAS),
+    "S1_CAM5":    _cam("S1_CAM5",    "S1", "billing", _S1_CANVAS),
+    "S2_entry1":  _cam("S2_entry1",  "S2", "entry",   _S2_CANVAS),
+    "S2_entry2":  _cam("S2_entry2",  "S2", "entry",   _S2_CANVAS),
+    "S2_zone":    _cam("S2_zone",    "S2", "zone",    _S2_CANVAS),
+    "S2_billing": _cam("S2_billing", "S2", "billing", _S2_CANVAS),
 }
 
 # API endpoint is env-configurable so the detector container can post to the
@@ -185,6 +210,25 @@ def send_event(event: dict):
         pass
 
 
+def _assign_group(eid, ts, grp, seq, group_of, group_size, window):
+    """Cluster ENTRYs that arrive within `window` seconds into one shopping group.
+    (Streaming best-effort: the 2nd+ members get tagged when the group forms.)"""
+    if eid is None:
+        return
+    if ts - grp["last_ts"] <= window:
+        grp["members"].append(eid)
+        if grp["id"] is None:                       # 2nd person in window -> a group
+            seq[0] += 1
+            grp["id"] = f"G_{seq[0]}"
+        for m in grp["members"]:
+            group_of[m] = grp["id"]
+        group_size[grp["id"]] = len(grp["members"])
+    else:
+        grp["members"] = [eid]                        # new cluster (solo so far)
+        grp["id"] = None
+    grp["last_ts"] = ts
+
+
 # ============================================================
 # CORE PROCESSOR — Runs one camera feed
 # ============================================================
@@ -198,24 +242,31 @@ def process_video(camera_id="CAM_1", video_path=None, entry_line_y=0, show_video
     print(f"\n[{camera_id}] Loading YOLOv8...")
     model = YOLO("yolov8n.pt")
 
+    # Per-camera detection canvas + role (store-aware; preserves aspect ratio)
+    _meta   = CAMERA_CONFIGS.get(camera_id, {})
+    frame_w = _meta.get("frame_width", FRAME_WIDTH)
+    frame_h = _meta.get("frame_height", FRAME_HEIGHT)
+    role    = _meta.get("role", "zone")
+
     # Load zones dynamically from JSON (NOT hardcoded)
     zones, cam_config = load_zones(camera_id)
     entry_line_y = cam_config.get("entry_line_y", 0)
     entry_line_x = cam_config.get("entry_line_x", 0)
 
-    # ── ROBUSTNESS: Zone-agnostic fallback ───────────────────────
-    # If no zone JSON exists for this camera, we still count people
-    # using a centre-frame virtual entry line (x = FRAME_WIDTH/2).
-    # This ensures meaningful output even with unknown camera angles.
+    # ── ROBUSTNESS: Zone-agnostic fallback (role-aware) ──────────
+    # No zone JSON yet for this camera. Entry-role cameras fall back to a
+    # centre-frame virtual line so entries still count; zone/billing cameras
+    # just track people (occupancy/dwell) — they must NOT invent entries.
     if not zones:
-        print(f"[{camera_id}] WARNING: No zones found — using centre-line fallback.")
-        entry_line_x = FRAME_WIDTH // 2
-        cam_config = {
-            "entry_direction":  "right_to_left",
-            "entry_line_x":     entry_line_x,
-            "entry_line_y":     0,
-            "bottleneck_limit": 3,
-        }
+        if role == "entry":
+            entry_line_x = frame_w // 2
+            print(f"[{camera_id}] No zones — entry-role centre-line fallback (x={entry_line_x}).")
+            cam_config = {"entry_direction": "right_to_left", "entry_line_x": entry_line_x,
+                          "entry_line_y": 0, "bottleneck_limit": 3}
+        else:
+            print(f"[{camera_id}] No zones — {role} camera: tracking only (no entry line).")
+            cam_config = {"entry_direction": "none", "entry_line_x": 0,
+                          "entry_line_y": 0, "bottleneck_limit": 3}
 
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
@@ -242,6 +293,23 @@ def process_video(camera_id="CAM_1", video_path=None, entry_line_y=0, show_video
     # Each camera has its OWN StateMachine instance
     brain = StateMachine(camera_id=camera_id)
 
+    # ── canonical-schema enrichment state (demographics / queue / groups) ──
+    BILLING_ZONES = {"Cash_Counter_Desk", "Counter_Queue"}
+    GROUP_WINDOW  = 6.0
+    demo_cache  = {}    # global_id -> (gender, age, age_bucket, is_face_hidden)
+    demo_tries  = {}    # global_id -> attempts (retry until a face is seen, capped)
+    in_billing  = set()
+    billing_pos = {}    # global_id -> queue position when they joined billing
+    group_of    = {}    # global_id -> group_id
+    group_size  = {}    # group_id -> size
+    _grp        = {"members": [], "last_ts": -1e9, "id": None}
+    _grp_seq    = [0]
+    use_pink    = (_meta.get("store") == "S2")   # Store 2 staff wear pink
+    pink_staff  = set()                          # global_ids confirmed staff via pink uniform
+    pink_hits   = {}                             # global_id -> # frames seen pink
+    PINK_STAFF_MIN_FRAMES = 5                    # must be pink this many frames (filters
+                                                 # a customer briefly passing a pink shelf)
+
     frame_count          = 0
     total_person_frames  = 0   # sum of persons detected across all processed frames
     occluded_frames      = 0   # sum of persons in occlusion state across all frames
@@ -259,7 +327,7 @@ def process_video(camera_id="CAM_1", video_path=None, entry_line_y=0, show_video
         if frame_count % SKIP_FRAMES != 0:
             continue
 
-        frame = cv2.resize(frame, (FRAME_WIDTH, FRAME_HEIGHT))
+        frame = cv2.resize(frame, (frame_w, frame_h))
 
         # ── YOLO + ByteTrack detection ──
         results = model.track(frame, persist=True, classes=[0], verbose=False)
@@ -306,6 +374,28 @@ def process_video(camera_id="CAM_1", video_path=None, entry_line_y=0, show_video
                     "local_id": local_id
                 }
 
+                # ── demographics (cached; retry until a face is seen, capped) ──
+                _d = demo_cache.get(global_id)
+                if _d is None or (_d[3] and demo_tries.get(global_id, 0) < 8):
+                    try:
+                        demo_cache[global_id] = DEMOGRAPHICS.predict(
+                            frame[max(0, int(y1)):int(y2), max(0, int(x1)):int(x2)])
+                    except Exception:
+                        demo_cache[global_id] = (None, None, None, True)
+                    demo_tries[global_id] = demo_tries.get(global_id, 0) + 1
+
+                # ── Store 2 pink-uniform staff detection (temporal) ──
+                # A staffer is pink across many frames; a customer passing a pink
+                # shelf is pink for a moment. Require N pink frames before flagging.
+                if use_pink and global_id not in pink_staff:
+                    try:
+                        if is_pink_uniform(frame[max(0, int(y1)):int(y2), max(0, int(x1)):int(x2)]):
+                            pink_hits[global_id] = pink_hits.get(global_id, 0) + 1
+                            if pink_hits[global_id] >= PINK_STAFF_MIN_FRAMES:
+                                pink_staff.add(global_id)
+                    except Exception:
+                        pass
+
                 # Draw bounding box — orange=staff, yellow=customer
                 person_data = brain.active_people.get(global_id, {})
                 is_staff    = person_data.get("is_staff", False)
@@ -326,13 +416,41 @@ def process_video(camera_id="CAM_1", video_path=None, entry_line_y=0, show_video
                 # Feet dot
                 cv2.circle(frame, (feet_x, feet_y), 5, (0, 0, 255), -1)
 
+        # ── queue position: how many were already in billing when one joins ──
+        current_billing = [g for g, v in detected_ids.items() if v["zone"] in BILLING_ZONES]
+        for g in current_billing:
+            if g not in in_billing:
+                billing_pos[g] = len(in_billing) + 1
+        in_billing = set(current_billing)
+
         # ── State machine update (FIX 1+2+3 happen inside here) ──
         events = brain.update(detected_ids, cam_config=cam_config)
 
-        # ── Send events to API ──
+        # apply Store 2 pink-uniform staff flags so they're excluded from metrics
+        for _gid in pink_staff:
+            brain.mark_staff(_gid)
+
+        # ── Enrich (demographics / groups / queue position) + send to API ──
         for event in events:
+            eid = event.get("id")
+            if eid is not None and eid in demo_cache:
+                g, a, ab, fh = demo_cache[eid]
+                event["gender"] = g
+                event["age"] = a
+                event["age_bucket"] = ab
+                event["is_face_hidden"] = fh
+            ev = event.get("event")
+            if ev == "ENTRY":
+                _assign_group(eid, event.get("timestamp", time.time()),
+                              _grp, _grp_seq, group_of, group_size, GROUP_WINDOW)
+            if ev in ("ENTRY", "EXIT"):
+                ggid = group_of.get(eid)
+                event["group_id"] = ggid
+                event["group_size"] = group_size.get(ggid) if ggid else None
+            elif ev == "DWELL" and event.get("zone") in BILLING_ZONES:
+                event["queue_position_at_join"] = billing_pos.get(eid)
             # Silence ZONE_SNAPSHOT — fires every frame from every camera (too noisy)
-            if event.get("event") != "ZONE_SNAPSHOT":
+            if ev != "ZONE_SNAPSHOT":
                 print(f"[{camera_id}] {event['event']:12s} | "
                       f"id={event.get('id','—')} zone={event.get('zone','—')}")
             send_event(event)
